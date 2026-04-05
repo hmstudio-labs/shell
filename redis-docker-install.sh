@@ -135,7 +135,7 @@ create_redis_conf() {
     if [[ -f "$REDIS_CONF_FILE" ]]; then
         ui_warn "Configuration file already exists: ${REDIS_CONF_FILE}"
         local choice=""
-        read -p "Overwrite existing configuration? (y/N): " choice
+        read -p "Overwrite existing configuration? (y/N): " choice || choice=""
         if [[ "$choice" != "y" && "$choice" != "Y" ]]; then
             ui_info "Keeping existing configuration"
             return 0
@@ -266,7 +266,12 @@ rdb-save-incremental-fsync yes
 EOF
 
     # Set default maxmemory to 1GB (uncomment the line)
-    sed -i 's/^maxmemory <bytes>/maxmemory 1gb/' "$REDIS_CONF_FILE"
+    # Use || true to prevent script exit on some systems where sed returns non-zero when no match
+    if [[ "$(uname)" == "Darwin" ]]; then
+        sed -i '' 's/^maxmemory <bytes>/maxmemory 1gb/' "$REDIS_CONF_FILE" || true
+    else
+        sed -i 's/^maxmemory <bytes>/maxmemory 1gb/' "$REDIS_CONF_FILE" || true
+    fi
 
     ui_success "Configuration created: ${REDIS_CONF_FILE}"
     ui_info "You may want to edit the configuration file to set:"
@@ -281,7 +286,7 @@ check_existing_container() {
         ui_warn "Container '${REDIS_CONTAINER_NAME}' already exists"
 
         local choice=""
-        read -p "Remove existing container and recreate? (y/N): " choice
+        read -p "Remove existing container and recreate? (y/N): " choice || choice=""
 
         if [[ "$choice" == "y" || "$choice" == "Y" ]]; then
             ui_info "Stopping and removing existing container..."
